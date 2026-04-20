@@ -1,0 +1,13 @@
+# Proje 2 — Gerekli Python Paketleri
+
+# WebSocket sunucu/istemci
+websockets==12.0
+
+# AWS SDK
+boto3==1.34.0
+
+# Firebase Admin SDK
+firebase-admin==6.5.0
+
+# Ortam değişkenleri
+python-dotenv==1.0.1

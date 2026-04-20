@@ -1,0 +1,34 @@
+Proje 2: Gerçek Zamanlı Veri Akışı ve İşleme (IoT veya WebSocket 
+Uygulaması) 
+Kapsam: Bu projede, gerçek zamanlı veri akışı işlenecektir. (Sizin gerçek ortam 
+bulma olasılığınız olmayabilir simule edeceksiniz.) PHP, .NET, Python, Node.js veya 
+Java kullanarak bir WebSocket veya MQTT bağlantısı üzerinden veri toplanacak ve 
+bulut platformlarına gönderilecektir. Bu veriler AWS Kinesis, Azure Event Hubs 
+veya Google Cloud Pub/Sub kullanılarak işlenecek ve veriler üzerinde analiz 
+yapılacaktır. 
+Kullanılacak Teknolojiler: 
+• Backend Dilleri: PHP, .NET, Python, Node.js, Java 
+• Protokoller: WebSocket, MQTT 
+• Veritabanı: MongoDB, Redis, InfluxDB (gerçek zamanlı veri için uygun 
+veritabanları) 
+• Bulut Platformları: AWS (Kinesis, Lambda, DynamoDB), Azure (Event Hubs, 
+Functions, Cosmos DB), Google Cloud (Pub/Sub, Dataflow, BigQuery) 
+Elde Edilecek Çıktı: 
+• Gerçek zamanlı veri akışı yönetimi 
+• WebSocket/MQTT ile IoT cihazlarından veri toplama 
+• Bulut platformlarında verilerin depolanması ve analiz edilmesi 
+Yapılacak çalışma oldukça basit olabilir. Amaç yukarıdaki başlıkları öğrenebilmek ve 
+kullanabilmektir. Verilerinizi internet ortamından bulabilirsiniz. 
+AÇIKLAMALAR 
+Projeler tek kişiliktir. Herkes kendi yapacak. 
+Projelerinizi özellikle AWS üzerinde yapabilirsiniz. Ancak istediğiniz platformu kullanabilirsiniz. 
+Projenin her detayını anlatan rapor hazırlayınız, GIT hesabına yükleyiniz. Ve Ekampüse açtığım ödev 
+başlığı altına yükleyiniz. Ayrıca size belirtilen zamanda imza karşılığı teslim ediniz. (GIT de şu şekilde 
+çalışacaksınız: Rapora başladınız bugün 2 sayfa hazırladınız onu yükleyiniz, ertesi gün ilave 1 sayfa 
+eklediniz yeniden yükleyiniz. Gibi.) 
+Projelerinizin her detayı anlatan en az 10 dk lık video çekeceksiniz. (Bu işi yaparken elbette öğrenerek 
+gideceksiniz. Videoyu iş bitince, raporu da hazırlayınca çekmeniz uygundur.) 
+Git hesabınız aktif olacak ve tüm çalışmalarınız oraya atacaksınız. 
+Gitte dokümanınız olacak her yaptığınızı oraya yazacaksınız.  
+Videonuzu uygun bir platforma yükleyiniz. (Tıkla izle yapabilmeliyim. İzin falan istemesin) 
+Lütfen YZ kullanın ama ne yaptığınızı öğrenin.

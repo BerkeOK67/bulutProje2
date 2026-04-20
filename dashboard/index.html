@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT Gerçek Zamanlı Dashboard | Proje 2</title>
+  <meta name="description" content="AWS Kinesis + Firebase ile gerçek zamanlı IoT sensör verisi izleme panosu." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* ── Reset & Tokens ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0a0d14;
+      --surface:     #111827;
+      --surface2:    #1c2333;
+      --border:      #1f2d45;
+      --accent:      #3b82f6;
+      --accent-glow: rgba(59,130,246,.35);
+      --ok:          #10b981;
+      --ok-glow:     rgba(16,185,129,.30);
+      --alert:       #ef4444;
+      --alert-glow:  rgba(239,68,68,.35);
+      --warn:        #f59e0b;
+      --text:        #e2e8f0;
+      --text-muted:  #64748b;
+      --font-sans:   'Inter', sans-serif;
+      --font-mono:   'JetBrains Mono', monospace;
+      --radius:      12px;
+      --transition:  .25s cubic-bezier(.4,0,.2,1);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Grid Background ─────────────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(59,130,246,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59,130,246,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Header ──────────────────────────────────────────────────────── */
+    header {
+      position: relative; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.25rem 2rem;
+      background: linear-gradient(135deg, rgba(17,24,39,.95), rgba(28,35,51,.95));
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+
+    .header-left { display: flex; align-items: center; gap: .75rem; }
+
+    .logo-icon {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), #6366f1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; box-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    h1 {
+      font-size: 1.125rem; font-weight: 600;
+      background: linear-gradient(135deg, #e2e8f0, #94a3b8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle { font-size: .75rem; color: var(--text-muted); margin-top: 1px; }
+
+    /* Connection badge */
+    #conn-badge {
+      display: flex; align-items: center; gap: .5rem;
+      font-size: .8rem; font-weight: 500;
+      padding: .35rem .75rem; border-radius: 999px;
+      background: rgba(239,68,68,.12); color: var(--alert);
+      border: 1px solid rgba(239,68,68,.3);
+      transition: var(--transition);
+    }
+    #conn-badge.connected {
+      background: rgba(16,185,129,.12); color: var(--ok);
+      border-color: rgba(16,185,129,.3);
+      box-shadow: 0 0 12px rgba(16,185,129,.15);
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: currentColor; animation: pulse-dot 1.5s infinite;
+    }
+    @keyframes pulse-dot {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: .5; transform: scale(.75); }
+    }
+
+    /* ── Main Layout ─────────────────────────────────────────────────── */
+    main {
+      position: relative; z-index: 1;
+      padding: 1.75rem 2rem;
+      max-width: 1400px; margin: 0 auto;
+      display: flex; flex-direction: column; gap: 1.75rem;
+    }
+
+    /* ── Stats Row ───────────────────────────────────────────────────── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.25rem;
+      position: relative; overflow: hidden;
+      transition: var(--transition);
+    }
+    .stat-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .stat-card::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(59,130,246,.06), transparent);
+      pointer-events: none;
+    }
+
+    .stat-label { font-size: .7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .08em; }
+    .stat-value { font-size: 1.75rem; font-weight: 700; margin-top: .25rem; font-family: var(--font-mono); }
+    .stat-sub   { font-size: .7rem; color: var(--text-muted); margin-top: .2rem; }
+
+    /* ── Sensor Cards ────────────────────────────────────────────────── */
+    .sensors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+
+    .sensor-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      transition: var(--transition);
+      position: relative; overflow: hidden;
+    }
+    .sensor-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .sensor-card.alert-active {
+      border-color: var(--alert);
+      box-shadow: 0 0 20px var(--alert-glow);
+      animation: alert-pulse 2s infinite;
+    }
+    @keyframes alert-pulse {
+      0%,100% { box-shadow: 0 0 20px var(--alert-glow); }
+      50%      { box-shadow: 0 0 35px rgba(239,68,68,.5); }
+    }
+
+    .sensor-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+
+    .sensor-id {
+      display: flex; align-items: center; gap: .5rem;
+      font-size: .85rem; font-weight: 600; font-family: var(--font-mono);
+    }
+    .sensor-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    .sensor-card.alert-active .sensor-dot { background: var(--alert); }
+
+    .sensor-status {
+      font-size: .7rem; padding: .25rem .6rem; border-radius: 999px;
+      font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+    }
+    .status-ok    { background: rgba(16,185,129,.15); color: var(--ok); }
+    .status-alert { background: rgba(239,68,68,.15);  color: var(--alert); }
+
+    .metrics {
+      display: grid; grid-template-columns: repeat(3,1fr);
+      gap: .75rem; margin-bottom: .75rem;
+    }
+
+    .metric {
+      background: var(--surface2);
+      border-radius: 8px; padding: .6rem .75rem;
+      text-align: center;
+    }
+    .metric-icon  { font-size: 1rem; }
+    .metric-val   { font-size: 1.1rem; font-weight: 700; font-family: var(--font-mono); margin-top: .15rem; }
+    .metric-label { font-size: .65rem; color: var(--text-muted); margin-top: .15rem; }
+
+    .metric-val.high { color: var(--alert); }
+    .metric-val.ok   { color: var(--ok); }
+
+    .sensor-ts {
+      font-size: .65rem; color: var(--text-muted);
+      font-family: var(--font-mono); text-align: right;
+    }
+
+    /* ── Chart Panel ─────────────────────────────────────────────────── */
+    .chart-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+    }
+
+    .panel-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1.25rem;
+    }
+    .panel-title { font-size: .95rem; font-weight: 600; }
+    .panel-sub   { font-size: .72rem; color: var(--text-muted); margin-top: .15rem; }
+
+    .chart-tabs {
+      display: flex; gap: .5rem;
+    }
+    .tab-btn {
+      font-size: .72rem; font-weight: 500;
+      padding: .3rem .75rem; border-radius: 6px;
+      border: 1px solid var(--border); cursor: pointer;
+      background: transparent; color: var(--text-muted);
+      transition: var(--transition); font-family: var(--font-sans);
+    }
+    .tab-btn.active, .tab-btn:hover {
+      background: var(--accent); color: #fff; border-color: var(--accent);
+    }
+
+    .chart-wrap { position: relative; height: 260px; }
+
+    /* ── Log Panel ───────────────────────────────────────────────────── */
+    .log-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+    }
+
+    #log-list {
+      max-height: 220px; overflow-y: auto;
+      font-family: var(--font-mono); font-size: .72rem;
+      display: flex; flex-direction: column; gap: .4rem;
+    }
+    #log-list::-webkit-scrollbar { width: 4px; }
+    #log-list::-webkit-scrollbar-track { background: transparent; }
+    #log-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .log-entry {
+      display: flex; gap: .75rem; align-items: flex-start;
+      animation: slide-in .25s ease-out;
+    }
+    @keyframes slide-in {
+      from { opacity:0; transform: translateX(-8px); }
+      to   { opacity:1; transform: translateX(0); }
+    }
+    .log-time   { color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+    .log-device { color: var(--accent); flex-shrink: 0; width: 90px; }
+    .log-msg    { color: var(--text); }
+    .log-entry.alert .log-msg { color: var(--alert); }
+    .log-entry.ok    .log-msg { color: var(--ok); }
+
+    /* ── Footer ──────────────────────────────────────────────────────── */
+    footer {
+      text-align: center; padding: 1.5rem;
+      font-size: .72rem; color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      position: relative; z-index: 1;
+    }
+
+    /* ── Responsive ──────────────────────────────────────────────────── */
+    @media (max-width: 640px) {
+      header { padding: 1rem; flex-direction: column; gap: .75rem; }
+      main   { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────────────────── -->
+<header>
+  <div class="header-left">
+    <div class="logo-icon">📡</div>
+    <div>
+      <h1>IoT Gerçek Zamanlı Dashboard</h1>
+      <div class="subtitle">AWS Kinesis + Firebase Firestore · Fabrika-A</div>
+    </div>
+  </div>
+  <div id="conn-badge">
+    <span class="dot"></span>
+    <span id="conn-text">Bağlanıyor...</span>
+  </div>
+</header>
+
+<!-- ── Main ───────────────────────────────────────────────────────────────── -->
+<main>
+
+  <!-- Stats -->
+  <section class="stats-row" aria-label="Özet İstatistikler">
+    <div class="stat-card">
+      <div class="stat-label">Toplam Mesaj</div>
+      <div class="stat-value" id="stat-total">0</div>
+      <div class="stat-sub">Bu oturumda</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Aktif Sensör</div>
+      <div class="stat-value" id="stat-sensors">0</div>
+      <div class="stat-sub">/ 3 bağlı</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Uyarı (Alert)</div>
+      <div class="stat-value" id="stat-alerts" style="color:var(--alert)">0</div>
+      <div class="stat-sub">Anomali tespit</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Ort. Sıcaklık</div>
+      <div class="stat-value" id="stat-avgtemp">—</div>
+      <div class="stat-sub">Tüm sensörler (°C)</div>
+    </div>
+  </section>
+
+  <!-- Sensor Cards -->
+  <section class="sensors-grid" aria-label="Sensör Kartları">
+    <div class="sensor-card" id="card-sensor-01">
+      <div class="sensor-header">
+        <div class="sensor-id"><span class="sensor-dot"></span> sensor-01</div>
+        <span class="sensor-status status-ok" id="status-sensor-01">OK</span>
+      </div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-icon">🌡️</div>
+          <div class="metric-val" id="temp-sensor-01">—</div>
+          <div class="metric-label">Sıcaklık (°C)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-icon">💧</div>
+          <div class="metric-val" id="hum-sensor-01">—</div>
+          <div class="metric-label">Nem (%)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-icon">🔷</div>
+          <div class="metric-val" id="pres-sensor-01">—</div>
+          <div class="metric-label">Basınç (hPa)</div>
+        </div>
+      </div>
+      <div class="sensor-ts" id="ts-sensor-01">—</div>
+    </div>
+
+    <div class="sensor-card" id="card-sensor-02">
+      <div class="sensor-header">
+        <div class="sensor-id"><span class="sensor-dot"></span> sensor-02</div>
+        <span class="sensor-status status-ok" id="status-sensor-02">OK</span>
+      </div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-icon">🌡️</div>
+          <div class="metric-val" id="temp-sensor-02">—</div>
+          <div class="metric-label">Sıcaklık (°C)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-icon">💧</div>
+          <div class="metric-val" id="hum-sensor-02">—</div>
+          <div class="metric-label">Nem (%)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-icon">🔷</div>
+          <div class="metric-val" id="pres-sensor-02">—</div>
+          <div class="metric-label">Basınç (hPa)</div>
+        </div>
+      </div>
+      <div class="sensor-ts" id="ts-sensor-02">—</div>
+    </div>
+
+    <div class="sensor-card" id="card-sensor-03">
+      <div class="sensor-header">
+        <div class="sensor-id"><span class="sensor-dot"></span> sensor-03</div>
+        <span class="sensor-status status-ok" id="status-sensor-03">OK</span>
+      </div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-icon">🌡️</div>
+          <div class="metric-val" id="temp-sensor-03">—</div>
+          <div class="metric-label">Sıcaklık (°C)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-icon">💧</div>
+          <div class="metric-val" id="hum-sensor-03">—</div>
+          <div class="metric-label">Nem (%)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-icon">🔷</div>
+          <div class="metric-val" id="pres-sensor-03">—</div>
+          <div class="metric-label">Basınç (hPa)</div>
+        </div>
+      </div>
+      <div class="sensor-ts" id="ts-sensor-03">—</div>
+    </div>
+  </section>
+
+  <!-- Chart -->
+  <section class="chart-panel" aria-label="Grafik Paneli">
+    <div class="panel-header">
+      <div>
+        <div class="panel-title">Gerçek Zamanlı Veri Grafiği</div>
+        <div class="panel-sub">Son 30 ölçüm — tüm sensörler</div>
+      </div>
+      <div class="chart-tabs">
+        <button class="tab-btn active" id="tab-temp" onclick="switchMetric('temperature')">🌡 Sıcaklık</button>
+        <button class="tab-btn" id="tab-hum"  onclick="switchMetric('humidity')">💧 Nem</button>
+        <button class="tab-btn" id="tab-pres" onclick="switchMetric('pressure')">🔷 Basınç</button>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="main-chart"></canvas>
+    </div>
+  </section>
+
+  <!-- Log -->
+  <section class="log-panel" aria-label="Canlı Log">
+    <div class="panel-header">
+      <div>
+        <div class="panel-title">Canlı Olay Kaydı</div>
+        <div class="panel-sub">WebSocket üzerinden gelen son mesajlar</div>
+      </div>
+    </div>
+    <div id="log-list" role="log" aria-live="polite"></div>
+  </section>
+
+</main>
+
+<footer>
+  Proje 2 — Gerçek Zamanlı Veri Akışı ve İşleme &nbsp;|&nbsp;
+  AWS Kinesis + Firebase Firestore + WebSocket
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# Ortam değişkenleri — KESİNLİKLE git'e atma!
+.env
+
+# Firebase service account — KESİNLİKLE git'e atma!
+serviceAccountKey.json
+firebase-key.json
+*.json.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+.venv/
+env/
+*.egg-info/
+
+# Lambda deployment package
+lambda/package/
+lambda/*.zip
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
